@@ -28,17 +28,26 @@ is a near-real-time, query-optimised copy.
 | `cdc-connect` | `debezium/connect:3.0.0.Final` | 8083 | Kafka Connect + Debezium PG connector |
 | `cdc-elasticsearch` | `elasticsearch:8.19.25` | 9200 | sink, security disabled for the demo |
 | `cdc-sink` | built from `sink/` | – | consumer that transforms and bulk indexes |
+| `cdc-kafka-ui` | `ghcr.io/kafbat/kafka-ui:latest` | 8080 | Kafbat UI: topics, CDC messages, connector status |
+| `cdc-kibana` | `docker.elastic.co/kibana/kibana:8.19.25` | 5601 | Kibana: Discover over the `cdc-*` documents |
 
-All five join the external `ite-net` network, so they address each other by
-container name.
+All seven join the external `ite-net` network, so they address each other by
+container name. Kibana must stay on the exact Elasticsearch version.
 
 ## Quick start
 
 ```bash
 cd deployment/cdc
-./setup.sh          # up -d, wait for health, index template, register connector
+./setup.sh          # up -d, wait for health, index template, connector, Kibana data view
 ./verify.sh         # proves INSERT / UPDATE / DELETE stay in sync
 ```
+
+Browsers instead of `curl`:
+
+| URL | Shows |
+| --- | --- |
+| http://localhost:8080 | Kafbat — Topics (raw Debezium JSON) and Kafka Connect (connector status) |
+| http://localhost:5601 | Kibana — Discover over the `CDC Documents` data view (`cdc-*`) |
 
 `./setup.sh --reset` drops the connector and replication slot first, so the next
 run takes a fresh snapshot.
@@ -47,7 +56,7 @@ run takes a fresh snapshot.
 
 | File | Purpose |
 | --- | --- |
-| `docker-compose.yaml` | the five containers |
+| `docker-compose.yaml` | the seven containers (stack + Kafbat UI + Kibana) |
 | `init/01-schema.sql` | demo schema, `debezium` replication role, seed rows |
 | `connectors/pg-source.json` | Debezium PostgreSQL source connector |
 | `es/index-template.json` | explicit index mappings for `cdc-*` |

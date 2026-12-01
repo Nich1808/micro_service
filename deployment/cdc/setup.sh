@@ -14,10 +14,10 @@ ES="http://localhost:9200"
 CONNECT="http://localhost:8083"
 CONNECTOR_NAME="pg-orders-source"
 
-echo "=== 1/5 starting containers ==========================================="
+echo "=== 1/6 starting containers ==========================================="
 docker compose up -d
 
-echo "=== 2/5 waiting for PostgreSQL (wal_level=logical) ====================="
+echo "=== 2/6 waiting for PostgreSQL (wal_level=logical) ====================="
 for i in $(seq 1 40); do
   if docker exec cdc-postgres pg_isready -U cdcuser -d db_cdc >/dev/null 2>&1; then break; fi
   sleep 2
@@ -26,7 +26,7 @@ WAL=$(docker exec cdc-postgres psql -U cdcuser -d db_cdc -tAc "SHOW wal_level;")
 [ "$WAL" = "logical" ] || { echo "wal_level is '$WAL', expected logical"; exit 1; }
 echo "  wal_level=$WAL"
 
-echo "=== 3/5 waiting for Elasticsearch ====================================="
+echo "=== 3/6 waiting for Elasticsearch ====================================="
 for i in $(seq 1 90); do
   if curl -fsS "$ES/_cluster/health" >/dev/null 2>&1; then break; fi
   sleep 2
@@ -34,12 +34,12 @@ done
 curl -fsS "$ES/_cluster/health" >/dev/null || { echo "Elasticsearch not reachable"; exit 1; }
 echo "  $(curl -s "$ES" | head -1)"
 
-echo "=== 4/5 applying the index template =================================="
+echo "=== 4/6 applying the index template =================================="
 curl -fsS -X PUT "$ES/_index_template/cdc" \
   -H 'Content-Type: application/json' \
   --data-binary "@es/index-template.json" | python -c "import json,sys; print('  ', json.load(sys.stdin))"
 
-echo "=== 5/5 registering the Debezium connector ==========================="
+echo "=== 5/6 registering the Debezium connector ==========================="
 for i in $(seq 1 60); do
   if curl -fsS "$CONNECT/connectors" >/dev/null 2>&1; then break; fi
   sleep 2
@@ -79,9 +79,28 @@ print(d['connector']['state'], (d['tasks'][0]['state'] if d.get('tasks') else 'N
   sleep 2
 done
 
+echo "=== 6/6 Kibana data view ============================================="
+KIBANA="http://localhost:5601"
+for i in $(seq 1 30); do
+  if curl -fsS "$KIBANA/api/status" >/dev/null 2>&1; then break; fi
+  sleep 2
+done
+if curl -fsS "$KIBANA/api/data_views" -H 'kbn-xsrf: true' \
+     | grep -q '"title":"cdc-\*"'; then
+  echo "  data view cdc-* already exists"
+elif curl -fsS -X POST "$KIBANA/api/data_views/data_view" \
+       -H 'kbn-xsrf: true' -H 'Content-Type: application/json' \
+       --data-binary '{"data_view":{"title":"cdc-*","name":"CDC Documents","timeFieldName":"createdAt"}}' >/dev/null; then
+  echo "  created data view CDC Documents (cdc-*)"
+else
+  echo "  WARN Kibana not ready, create the data view by hand (see README)"
+fi
+
 cat <<'EOF'
 
 === ready =============================================================
+  Kafbat UI      : http://localhost:8080
+  Kibana         : http://localhost:5601
   Kafka topics   : docker exec cdc-kafka /opt/kafka/bin/kafka-topics.sh \
                      --bootstrap-server localhost:9092 --list
   Connector      : curl -s localhost:8083/connectors/pg-orders-source/status

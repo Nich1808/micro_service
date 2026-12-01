@@ -1,0 +1,5 @@
+# confluent-kafka is the same client as the verified CDC sink (deployment/cdc).
+# kafka-python 2.0.2 cannot import on Python 3.12 ("kafka.vendor.six.moves").
+confluent-kafka==2.6.2
+deltalake==0.17.3
+pyarrow==16.1.0

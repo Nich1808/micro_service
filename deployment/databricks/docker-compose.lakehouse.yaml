@@ -1,0 +1,57 @@
+volumes:
+  lakehouse-vol:
+
+networks:
+  ite-net:
+    external: true
+
+services:
+
+  flow1-bronze:
+    build: ./flow1
+    container_name: lakehouse-flow1-bronze
+    environment:
+      KAFKA_BOOTSTRAP: cdc-kafka:9092
+      KAFKA_TOPICS: cdc.public.customers,cdc.public.orders,cdc.public.order_items
+      KAFKA_GROUP: lakehouse-bronze-flow1
+      LAKEHOUSE_ROOT: /lakehouse
+      FLOW: flow1
+      LOG_LEVEL: INFO
+
+      RUN_SECONDS: "0"
+    volumes:
+      - lakehouse-vol:/lakehouse
+    networks:
+      - ite-net
+
+
+  flow2-spark:
+    image: apache/spark:3.5.3
+    container_name: lakehouse-flow2-spark
+    user: "0"
+    entrypoint: ["/opt/spark/bin/spark-submit"]
+    command:
+      - "--master"
+      - "local[2]"
+      - "--driver-memory"
+      - "900m"
+      - "--conf"
+      - "spark.sql.shuffle.partitions=4"
+      - "--conf"
+      - "spark.ui.enabled=false"
+      - "--packages"
+      - "io.delta:delta-spark_2.12:3.2.0,org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.3"
+      - "/opt/jobs/flow2_stream.py"
+      - "--mode"
+      - "both"
+    environment:
+      HOME: /tmp
+      KAFKA_BOOTSTRAP: cdc-kafka:9092
+      KAFKA_TOPICS: cdc.public.customers,cdc.public.orders,cdc.public.order_items
+      LAKEHOUSE_ROOT: /lakehouse
+      FLOW: flow2
+    volumes:
+      - ./flow2:/opt/jobs:ro
+      - lakehouse-vol:/lakehouse
+    networks:
+      - ite-net

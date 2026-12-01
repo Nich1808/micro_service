@@ -6,8 +6,6 @@ networks:
     external: true
 
 services:
-  # ---------------------------------------------------------------- source ---
-  # wal_level=logical is what makes Debezium's pgoutput plugin work.
   cdc-postgres:
     container_name: cdc-postgres
     image: postgres:18.4
@@ -37,9 +35,7 @@ services:
     networks:
       - ite-net
 
-  # ----------------------------------------------------------------- kafka ---
-  # Single node KRaft. The 3-broker cluster in deployment/kafka is overkill
-  # for CDC and does not fit in the RAM budget alongside Connect and ES.
+
   cdc-kafka:
     container_name: cdc-kafka
     image: apache/kafka:4.1.1
@@ -71,10 +67,7 @@ services:
     networks:
       - ite-net
 
-  # --------------------------------------------------------------- connect ---
-  # Runs the Debezium PostgreSQL *source* connector.
-  # Converters are JSON with schemas disabled, so Kafka messages are plain JSON
-  # that the sink consumer can read without a Schema Registry.
+
   cdc-connect:
     container_name: cdc-connect
     image: debezium/connect:3.0.0.Final
@@ -136,9 +129,49 @@ services:
     networks:
       - ite-net
 
-  # ------------------------------------------------------------------ sink ---
-  # Consumes the Debezium topics, transforms the envelope and bulk indexes into
-  # Elasticsearch. See sink/elasticsearch_sink.py.
+  cdc-kafka-ui:
+    container_name: cdc-kafka-ui
+    image: ghcr.io/kafbat/kafka-ui:latest
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: cdc
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: cdc-kafka:9092
+      # Surfaces the connector state in the UI (Kafka Connect tab).
+      KAFKA_CLUSTERS_0_KAFKACONNECT_0_NAME: cdc-connect
+      KAFKA_CLUSTERS_0_KAFKACONNECT_0_ADDRESS: http://cdc-connect:8083
+      DYNAMIC_CONFIG_ENABLED: "true"
+      JAVA_OPTS: "-Xms128m -Xmx384m"
+    depends_on:
+      cdc-kafka:
+        condition: service_healthy
+    networks:
+      - ite-net
+
+  # ---------------------------------------------------------------- kibana ---
+  # Kibana must match the Elasticsearch version exactly. Used to browse the
+  # cdc-* documents (Discover) and run Dev Tools queries.
+  cdc-kibana:
+    container_name: cdc-kibana
+    image: docker.elastic.co/kibana/kibana:8.19.25
+    restart: unless-stopped
+    ports:
+      - "5601:5601"
+    environment:
+      ELASTICSEARCH_HOSTS: http://cdc-elasticsearch:9200
+      SERVER_HOST: 0.0.0.0
+      SERVER_PUBLICBASEURL: http://localhost:5601
+      TELEMETRY_ENABLED: "false"
+      # Small heap: the demo VM only has ~5.6 GB in total.
+      NODE_OPTIONS: "--max-old-space-size=768"
+    depends_on:
+      cdc-elasticsearch:
+        condition: service_healthy
+    networks:
+      - ite-net
+
+
   cdc-sink:
     container_name: cdc-sink
     build: ./sink
