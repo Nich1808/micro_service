@@ -1,3 +1,4 @@
+# Databricks notebook source
 dbutils.widgets.text("kafka_bootstrap", "cdc-kafka:9092", "Kafka bootstrap servers")
 dbutils.widgets.text("topics", "cdc.public.customers,cdc.public.orders,cdc.public.order_items", "Topics")
 dbutils.widgets.text("base_path", "/tmp/cdc_lakehouse/flow2", "Base path (DBFS)")

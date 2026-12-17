@@ -10,6 +10,8 @@ from deltalake import DeltaTable
 
 ROOT = os.getenv("LAKEHOUSE_ROOT", "/lakehouse")
 TABLES = ["customers", "orders", "order_items"]
+# The customer the demo INSERTs/UPDATES (see Part F of the demo guide).
+DEMO_EMAIL = os.getenv("DEMO_CUSTOMER_EMAIL", "lakehouse.demo@example.com")
 
 
 def table_counts(path: str) -> tuple[int, Counter, int]:
@@ -62,7 +64,35 @@ def main() -> int:
         ids = table.column("event_id").to_pylist()
         print(f"  {flow:<6} distinct event_id={len(set(ids))} rows={len(ids)} "
               f"duplicates={len(ids) - len(set(ids))}")
-    return 0
+
+    return customer_verification()
+
+
+def customer_verification() -> int:
+    """Report the demo customer's real state in Silver; SUCCESS only if BLOCKED."""
+    print()
+    print("=" * 36)
+    print("CUSTOMER UPDATE VERIFICATION")
+    print("=" * 36)
+    try:
+        rows = DeltaTable(f"{ROOT}/flow2/silver/customers").to_pyarrow_table().to_pylist()
+    except Exception:  # noqa: BLE001 - Flow 2 has not run
+        print(f"  silver_customers missing - run Flow 2 first")
+        print("Update Verification: FAILED")
+        return 1
+
+    row = next((r for r in rows if r.get("email") == DEMO_EMAIL), None)
+    if row is None:
+        print(f"  no customer with email={DEMO_EMAIL}")
+        print("Update Verification: FAILED")
+        return 1
+
+    status = row.get("status")
+    print(f"Customer ID: {row.get('id')}")
+    print(f"Current Status: {status}")
+    passed = status == "BLOCKED"
+    print(f"Update Verification: {'SUCCESS' if passed else 'FAILED'}")
+    return 0 if passed else 1
 
 
 if __name__ == "__main__":

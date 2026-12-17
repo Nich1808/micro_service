@@ -1,5 +1,6 @@
 volumes:
   lakehouse-vol:
+  ivy-cache:
 
 networks:
   ite-net:
@@ -39,6 +40,10 @@ services:
       - "spark.sql.shuffle.partitions=4"
       - "--conf"
       - "spark.ui.enabled=false"
+      # Cache downloaded jars in a named volume: spark-submit resolves ~ to
+      # /root inside the image, so HOME=/tmp alone does NOT persist them.
+      - "--conf"
+      - "spark.jars.ivy=/opt/ivy"
       - "--packages"
       - "io.delta:delta-spark_2.12:3.2.0,org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.3"
       - "/opt/jobs/flow2_stream.py"
@@ -53,5 +58,8 @@ services:
     volumes:
       - ./flow2:/opt/jobs:ro
       - lakehouse-vol:/lakehouse
+      # Persist the Maven/Ivy jar cache; without it every run re-downloads
+      # ~250 MB of Delta + Kafka jars from Maven Central.
+      - ivy-cache:/opt/ivy
     networks:
       - ite-net

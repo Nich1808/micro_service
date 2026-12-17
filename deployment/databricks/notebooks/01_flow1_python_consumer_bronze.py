@@ -22,7 +22,11 @@
 
 # COMMAND ----------
 
-# MAGIC %pip install kafka-python==2.0.2 --quiet
+# MAGIC %pip install kafka-python==2.1.5 --quiet
+
+# COMMAND ----------
+
+# MAGIC %restart_python
 
 # COMMAND ----------
 

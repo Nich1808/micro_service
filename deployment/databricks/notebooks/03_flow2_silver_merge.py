@@ -214,3 +214,6 @@ for table in TABLES:
 
 display(spark.sql(f"SELECT * FROM {DATABASE}.silver_customers ORDER BY _applied_ts DESC"))
 display(spark.sql(f"SELECT * FROM {DATABASE}.silver_orders ORDER BY _applied_ts DESC"))
+
+
+

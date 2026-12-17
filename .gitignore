@@ -43,5 +43,9 @@ bin/
 .DS_Store
 
 .env
-.env.*git rm --cached .env
+.env.*
 !.env.example
+
+### Cloud credentials (never commit) ###
+deployment/databricks/.cloud-secrets.env
+deployment/databricks/certs/
